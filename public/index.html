@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Does it run on Windows?</title>
+<meta name="description" content="Paste a GitHub repo. See what breaks on Windows, down to the line.">
+<meta property="og:title" content="Does it run on Windows?">
+<meta property="og:description" content="Paste a GitHub repo. See what breaks on Windows, down to the line.">
+<meta name="theme-color" content="#ffffff">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%230067b8'/%3E%3Ccircle cx='11' cy='11' r='2.4' fill='white'/%3E%3Ccircle cx='11' cy='21' r='2.4' fill='white'/%3E%3Cpath d='M23 8q-7 8 0 16' fill='none' stroke='white' stroke-width='3'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<main>
+  <form id="ask" action="/" role="search">
+    <h1><label for="repo">Does it run on Windows?</label></h1>
+    <div class="field">
+      <input id="repo" name="repo" type="text" placeholder="owner/name" autocomplete="off" autocapitalize="off" spellcheck="false" required>
+      <button type="submit">Check repo</button>
+    </div>
+    <p class="hint" id="hint">Paste any public GitHub repo. Try <a href="/ranger/ranger">ranger</a>, <a href="/sharkdp/bat">bat</a> or <a href="/benoitc/gunicorn">gunicorn</a>.</p>
+  </form>
+  <section id="out" aria-live="polite"></section>
+</main>
+<footer>
+  <p>It reads the code and doesn’t run it, so it can miss things. It covers JavaScript, TypeScript, Python and Rust. <a href="https://github.com/ziyaad-mallick/runs-on-windows">Source</a></p>
+</footer>
+<script src="/app.js" type="module"></script>
+</body>
+</html>
