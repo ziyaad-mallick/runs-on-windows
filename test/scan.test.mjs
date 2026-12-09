@@ -62,3 +62,30 @@ test('tar: long names, skipped bodies, chunk boundaries', async () => {
   const out = []; for await (const e of untar(s, { wantBody: (p) => p.endsWith('.js') })) out.push([e.path, e.text]);
   assert.deepEqual(out, [[long, 'hello'], ['skip.bin', null], ['last.js', 'end']]);
 });
+test('node process.getuid', async () => {
+  assert.deepEqual(await rules({ 'src/a.js': 'const uid = process.getuid();' }), ['nodecall:bug']);
+  assert.deepEqual(await rules({ 'src/a.js': 'const uid = process.getuid?.();' }), []);
+  assert.deepEqual(await rules({ 'src/a.js': 'const uid = process.getuid && process.getuid();' }), []);
+  assert.deepEqual(await rules({ 'src/a.js': "if (typeof process.getuid === 'function') {\n  uid = process.getuid();\n}" }), []);
+  assert.deepEqual(await rules({ 'src/a.js': "if (process.platform !== 'win32') uid = process.getuid();" }), []);
+  assert.deepEqual(await rules({ 'src/unix/a.js': 'process.setgid(0);' }), []);
+  assert.deepEqual(await rules({ 'src/a.js': 'try {\n  log(process.getuid());\n} catch {}' }), []);
+});
+test('url pathname as a file path', async () => {
+  assert.deepEqual(await rules({ 'src/a.mjs': "const __dirname = new URL('.', import.meta.url).pathname;" }), ['urlpath:bug']);
+  assert.deepEqual(await rules({ 'src/a.ts': "const s = readFileSync(new URL('./a.txt', import.meta.url).pathname, 'utf8');" }), ['urlpath:bug']);
+  assert.deepEqual(await rules({ 'src/a.mjs': "const __dirname = fileURLToPath(new URL('.', import.meta.url));" }), []);
+  assert.deepEqual(await rules({ 'src/a.js': "fetch(new URL('./a.json', import.meta.url).pathname);" }), []);
+  assert.deepEqual(await rules({ 'vite.config.ts': `define: { __dirname: "new URL('.', import.meta.url).pathname" },` }), []);
+  assert.deepEqual(await rules({ 'src/a.ts': "Deno.readFileSync(new URL('./a', import.meta.url).pathname);" }), []);
+});
+test('python unix signals', async () => {
+  assert.deepEqual(await rules({ 'p/a.py': 'import signal\nsignal.signal(signal.SIGPIPE, signal.SIG_DFL)\n' }), ['pysignal:bug']);
+  assert.deepEqual(await rules({ 'p/a.py': 'os.kill(pid, signal.SIGKILL)\n' }), ['pysignal:bug']);
+  assert.deepEqual(await rules({ 'p/a.py': 'loop.add_signal_handler(signal.SIGTERM, stop)\n' }), ['pysignal:bug']);
+  assert.deepEqual(await rules({ 'p/a.py': 'os.kill(pid, signal.SIGTERM)\nsignal.signal(signal.SIGINT, h)\n' }), []);
+  assert.deepEqual(await rules({ 'p/a.py': 'if hasattr(signal, "SIGPIPE"):\n    signal.signal(signal.SIGPIPE, signal.SIG_DFL)\n' }), []);
+  assert.deepEqual(await rules({ 'p/a.py': 'try:\n    loop.add_signal_handler(signal.SIGTERM, stop)\nexcept NotImplementedError:\n    pass\n' }), []);
+  assert.deepEqual(await rules({ 'p/a.py': 'if sys.platform != "win32":\n    signal.signal(signal.SIGHUP, h)\n' }), []);
+  assert.deepEqual(await rules({ 'p/a.py': 'sig = getattr(signal, "SIGKILL", signal.SIGTERM)\n' }), []);
+});

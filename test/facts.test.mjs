@@ -50,6 +50,25 @@ test('Python has no os.fork or os.getuid', { skip }, () => {
   const r = spawnSync('python', ['-I', '-c', 'import os;print(hasattr(os,"fork"),hasattr(os,"getuid"),hasattr(os,"setsid"))'], { env, encoding: 'utf8' });
   assert.equal(r.stdout.trim(), 'False False False');
 });
+test('process.getuid is not a function', { skip }, () => {
+  const r = spawnSync(process.execPath, ['-e', 'process.getuid()'], { env, encoding: 'utf8' });
+  assert.match(r.stderr, /TypeError: process\.getuid is not a function/);
+});
+test('URL.pathname from a file URL is not a path the file system opens', { skip }, () => {
+  const u = spawnSync(process.execPath, ['--input-type=module', '-e', "import { pathToFileURL } from 'node:url'; console.log(pathToFileURL('C:/a/b.js').pathname)"], { env, encoding: 'utf8' });
+  assert.equal(u.stdout.trim(), '/C:/a/b.js');
+  const d = dir(); writeFileSync(join(d, 'a.txt'), 'a');
+  const f = spawnSync(process.execPath, ['-e', `const fs = require('fs'), { pathToFileURL } = require('url'); try { fs.readFileSync(pathToFileURL(process.argv[1]).pathname); console.log('opened') } catch (e) { console.log(e.code) }`, join(d, 'a.txt')], { env, encoding: 'utf8' });
+  assert.equal(f.stdout.trim(), 'ENOENT');
+});
+test('Python on Windows has no Unix-only signals, and asyncio has no add_signal_handler', { skip }, () => {
+  const r = spawnSync('python', ['-I', '-c', [
+    'import signal, asyncio',
+    'print([hasattr(signal, n) for n in ("SIGALRM", "SIGKILL", "SIGHUP", "SIGUSR1", "SIGUSR2", "SIGCHLD", "SIGQUIT", "SIGPIPE", "alarm", "setitimer", "pause")].count(True), hasattr(signal, "SIGTERM"), hasattr(signal, "SIGINT"))',
+    'try: asyncio.new_event_loop().add_signal_handler(signal.SIGINT, print)',
+    'except NotImplementedError: print("NotImplementedError")'].join('\n')], { env, encoding: 'utf8' });
+  assert.deepEqual(r.stdout.trim().split(/\r?\n/), ['0 True True', 'NotImplementedError']);
+});
 test('npm refuses a package whose "os" leaves out win32', { skip }, () => {
   const a = dir(), b = dir();
   writeFileSync(join(a, 'package.json'), JSON.stringify({ name: 'maconly', version: '1.0.0', os: ['darwin'] }));
