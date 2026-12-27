@@ -1,0 +1,19 @@
+name: tmp
+on: { push: { branches: [tmp/runner-check] } }
+permissions: { contents: read }
+jobs:
+  t:
+    strategy: { fail-fast: false, matrix: { os: [ubuntu-latest, windows-latest, macos-latest] } }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - run: node --test test/*.mjs
+        shell: bash
+      - id: bad
+        uses: ./
+        continue-on-error: true
+        with: { base: 4c2b9c2bca6b3a94bc557098ef7dcdd0e052a17d }
+      - run: test "${{ steps.bad.outcome }}" = failure
+        shell: bash
