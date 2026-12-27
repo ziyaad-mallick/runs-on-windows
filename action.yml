@@ -1,0 +1,10 @@
+name: Does it run on Windows?
+description: Fails a pull request when it adds code that breaks on Windows. Problems that were already there are left alone.
+branding: { icon: monitor, color: gray-dark }
+inputs:
+  base:
+    description: Commit to compare with. Defaults to the pull request's base, or the commit before a push.
+    default: ''
+runs:
+  using: node24
+  main: action.mjs
