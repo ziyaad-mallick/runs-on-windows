@@ -20,7 +20,7 @@ It reads JavaScript, TypeScript, Python and Rust. If a repo is mostly something 
 
 ## Check pull requests
 
-The GitHub Action fails a pull request only when it adds something new that breaks on Windows. Problems that were already in the repo don't count, and neither does moving them to another line.
+The GitHub Action fails a pull request only when it adds something new that breaks on Windows. Problems that were already in the repo don't count, and neither does moving them to another line or renaming the file.
 
 ```yaml
 on: pull_request
@@ -33,7 +33,7 @@ jobs:
       - uses: ziyaad-mallick/runs-on-windows@main
 ```
 
-It reads both commits with `git archive` and never runs your code. It doesn't replace testing on Windows: it catches the known patterns listed above. It keeps at most 50 matches per rule in one file.
+It compares your change with the exact commit it will be merged into. It only reads files and never runs your code. It doesn't replace testing on Windows: it catches the known patterns listed above. It skips lines over 1,000 characters. If you change a code file over 600 KB, it warns you that it didn't check it.
 
 ## How the rules are tested
 
