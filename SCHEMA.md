@@ -72,10 +72,10 @@ Checked in this order:
 | id | default level | what it finds |
 |---|---|---|
 | `badname` | stop | A file name Windows doesn't allow (`:`, `?`, `aux.c`, a trailing dot or space) |
-| `oslock` | stop | package.json `"os"` leaves out `win32` |
+| `oslock` | stop | package.json `"os"` leaves out `win32`. Skipped for private packages, packages named after the system they are locked to, and nested mac/macos/osx packages |
 | `hook` | stop | An npm install hook that cmd.exe can't run |
 | `pyimport` | stop | A Unix-only Python module imported by a file that something else imports |
-| `rustunix` | stop | `use std::os::unix` or `std::os::fd` without a `cfg` gate |
+| `rustunix` | stop, or bug when a Node or Python project has the Rust in a subfolder (not Tauri, maturin or setuptools-rust) | `use std::os::unix` or `std::os::fd` without a `cfg` gate |
 | `casing` | bug | Two paths that differ only by case |
 | `script` | dev | An npm script that cmd.exe can't run (`rm -rf`, `FOO=bar cmd`, `./x.sh`) |
 | `spawn` | bug | `spawn('npm' \| 'npx' \| 'yarn' \| 'pnpm')` without `shell: true` |

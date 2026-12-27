@@ -43,6 +43,44 @@ test('rust', async () => {
   assert.deepEqual(await rules({ 'src/a.rs': '#[cfg(unix)]\nuse std::os::unix::fs::X;' }), []);
   assert.deepEqual(await rules({ 'src/a.rs': 'use std::os::unix::fs::X;', 'src/lib.rs': '#[cfg(unix)]\nmod a;' }), []);
 });
+test('one side component does not condemn the whole repo', async () => {
+  // deepseek-ai/deepseek-harness: a macOS-only package in a monorepo that also ships on Windows
+  assert.deepEqual(await rules({ 'package.json': '{"private":true}', 'packages/cua-macos/package.json': '{"name":"cua-macos","os":["darwin"]}' }), []);
+  // KunAgent/Kun: a Rust helper that Windows builds skip, in a Node project
+  const rs = 'use std::os::unix::io::RawFd;';
+  assert.deepEqual(await rules({ 'package.json': '{}', 'native/helper/src/ipc.rs': rs }), ['rustunix:bug']);
+  assert.deepEqual(await rules({ 'pyproject.toml': '', 'dev/pod/src/lock.rs': rs }), ['rustunix:bug']);
+  // Still fatal when Rust is the project, and in a Tauri app, where the Rust half is the app.
+  assert.deepEqual(await rules({ 'Cargo.toml': '', 'package.json': '{}', 'crates/a/src/lib.rs': rs }), ['rustunix:stop']);
+  assert.deepEqual(await rules({ 'package.json': '{}', 'src-tauri/src/lib.rs': rs }), ['rustunix:stop']);
+});
+test('python inside a triple-quoted string is text, not code', async () => {
+  const app = { 'p/app.py': 'from p.util import x\n' };
+  // NousResearch/hermes-agent: a script it sends to a Linux host over SSH
+  assert.deepEqual(await rules({ ...app, 'p/util.py': "X = r\'\'\'\nimport fcntl\nos.fork()\n\'\'\'\n" }), []);
+  assert.deepEqual(await rules({ ...app, 'p/util.py': '"""Doc."""\nimport fcntl\n' }), ['pyimport:stop']);
+  assert.deepEqual(await rules({ ...app, 'p/util.py': `# don't use """ here\nq = "\'\'\'"\nimport fcntl\n` }), ['pyimport:stop']);
+  assert.deepEqual(await rules({ ...app, 'p/util.py': 'import fcntl\nx = """never closed\n' }), ['pyimport:stop']);
+  const r = await run({ ...app, 'p/util.py': '"""a\nb\n"""\nimport fcntl\n' });
+  assert.equal(r.findings[0].where[0].line, 4);
+});
+test('review cases: what the fix must not hide', async () => {
+  const app = { 'p/app.py': 'from p.util import x\n' }, js = { 'a.js': '' }, rs = 'use std::os::unix::io::RawFd;';
+  // A Mac-only project is still a no, whatever it's called.
+  assert.equal((await run({ ...js, 'package.json': '{"name":"mac-notifier","os":["darwin"]}' })).verdict, 'no');
+  // Rust that the Python package has to compile is the project.
+  assert.deepEqual(await rules({ 'pyproject.toml': 'build-backend = "maturin"', 'rust/src/lib.rs': rs }), ['rustunix:stop']);
+  assert.deepEqual(await rules({ 'setup.py': 'RustExtension("p.core")', 'rust/src/lib.rs': rs }), ['rustunix:stop']);
+  // Escaped quotes, quotes in comments, and quotes in short strings don't open or close a block.
+  assert.deepEqual(await rules({ ...app, 'p/util.py': 'D = """a \\""" b"""\nimport fcntl\nE = """x"""\n' }), ['pyimport:stop']);
+  assert.deepEqual(await rules({ ...app, 'p/util.py': '# no """ here\nimport fcntl\nE = """x"""\n' }), ['pyimport:stop']);
+  assert.deepEqual(await rules({ ...app, 'p/util.py': `q = "'''"\nimport fcntl\nE = '''x'''\n` }), ['pyimport:stop']);
+  assert.deepEqual(await rules({ ...app, 'p/util.py': `q = 'a\\\r\n"""'\r\nimport fcntl\r\nE = """x"""\r\n` }), ['pyimport:stop']);
+  // An import inside a string doesn't count as loading the file.
+  assert.deepEqual(await rules({ 'p/pf.py': 'import fcntl\n', 'p/app.py': 'X = """\nimport pf\n"""\n' }), ['pymaybe:bug']);
+  const r = await run({ 'p/util.py': '"""d"""; os.fork()\n' });
+  assert.equal(r.findings[0].where[0].code, '"""d"""; os.fork()');
+});
 test('silence in a language we can’t read is not a pass', async () => {
   const r = await run({ 'a.go': 'x', 'b.go': 'x', 'a.py': '' });
   assert.equal(r.verdict, 'unknown'); assert.equal(r.unread, 'Go');
