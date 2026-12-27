@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, mkdirSync, writeFileSync, rmSync, symlinkSync, rmdirSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, writeFileSync, rmSync, symlinkSync, rmdirSync, unlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -110,9 +110,14 @@ test('a changed file too big to check is reported', () => {
   const { dir, shas } = repo({ 'a.js': '' }, { 'big.js': '// x\n'.repeat(130_000), 'package.json': ' '.repeat(600_000) + '{}' }), { stdout } = run(dir, shas[0]);
   assert.match(stdout, /::warning file=big\.js,title=Not checked/); assert.match(stdout, /::warning file=package\.json,title=Not checked/);
 });
+test('a big file moved out of a skipped folder is reported too', () => {
+  const { dir, shas } = repo({ 'docs/big.js': '// x\n'.repeat(130_000), 'src/old.js': '// y\n'.repeat(130_000) }), git = inRepo(dir);
+  mkdirSync(join(dir, 'src'), { recursive: true }); git('mv', 'docs/big.js', 'src/big.js'); git('mv', 'src/old.js', 'src/new.js'); git('commit', '-qm', 'mv');
+  const { stdout } = run(dir, shas[0]); assert.match(stdout, /file=src\/big\.js,title=Not checked/); assert.doesNotMatch(stdout, /new\.js/);
+});
 test('runs through a linked folder', () => {
   const { dir, shas } = repo({ 'a.js': '' }, { 'b.js': BAD }), link = dir + '-link';
   symlinkSync(dirname(ACTION), link, 'junction');
   const r = spawnSync(process.execPath, [join(link, 'action.mjs')], { cwd: dir, encoding: 'utf8', env: { ...process.env, GITHUB_WORKSPACE: dir, GITHUB_EVENT_PATH: '', GITHUB_STEP_SUMMARY: '', INPUT_BASE: shas[0] } });
-  rmdirSync(link); rmSync(dir, { recursive: true, force: true }); assert.equal(r.status, 1, r.stdout);
+  (process.platform === 'win32' ? rmdirSync : unlinkSync)(link); rmSync(dir, { recursive: true, force: true }); assert.equal(r.status, 1, r.stdout);
 });

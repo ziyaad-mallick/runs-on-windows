@@ -33,7 +33,7 @@ jobs:
       - uses: ziyaad-mallick/runs-on-windows@main
 ```
 
-It compares your change with the exact commit it will be merged into. It only reads files and never runs your code. It doesn't replace testing on Windows: it catches the known patterns listed above. It skips lines over 1,000 characters. If you change a code file over 600 KB, it warns you that it didn't check it.
+It compares your change with the exact commit it will be merged into. It only reads files and never runs your code. It doesn't replace testing on Windows: it catches the known patterns listed above. It skips lines over 1,000 characters. If you change a file it would check that is 600 KB or larger, it warns you that it didn't check it.
 
 ## How the rules are tested
 
