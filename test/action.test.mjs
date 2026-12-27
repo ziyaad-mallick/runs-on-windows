@@ -107,7 +107,8 @@ test('removing the import that loaded a bad Python file isn’t a new problem', 
   const r = run(dir, shas[0]); assert.equal(r.status, 0, r.stdout);
 });
 test('a changed file too big to check is reported', () => {
-  const { dir, shas } = repo({ 'a.js': '' }, { 'big.js': '// x\n'.repeat(130_000) }); assert.match(run(dir, shas[0]).stdout, /::warning file=big\.js,title=Not checked/);
+  const { dir, shas } = repo({ 'a.js': '' }, { 'big.js': '// x\n'.repeat(130_000), 'package.json': ' '.repeat(600_000) + '{}' }), { stdout } = run(dir, shas[0]);
+  assert.match(stdout, /::warning file=big\.js,title=Not checked/); assert.match(stdout, /::warning file=package\.json,title=Not checked/);
 });
 test('runs through a linked folder', () => {
   const { dir, shas } = repo({ 'a.js': '' }, { 'b.js': BAD }), link = dir + '-link';
